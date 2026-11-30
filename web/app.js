@@ -2531,10 +2531,26 @@
           break;
         }
 
-        const backlog = queue.length;
-        // Snappy base draw + immediate queue acceleration so gifts print right away without piling up
-        const speedMultiplier = backlog > 6 ? 2.6 : (backlog > 3 ? 2.0 : (backlog >= 1 ? 1.45 : 1.15));
-        const effectiveSpeed = speed * speedMultiplier;
+        const giftBacklog = queue.length;
+        const totalBacklog = queue.length + commentQueue.length + tapQueue.length + joinQueue.length;
+
+        // Balanced adaptive speed curve:
+        // - Low activity / few or no orders waiting (totalBacklog <= 1): calm, slightly slower pace (~0.85x) so viewers can watch the sketching
+        // - Normal activity (totalBacklog 2-4): balanced average speed (1.0x)
+        // - Moderate queue (totalBacklog 5-8 or 2+ gifts): brisk 1.25x
+        // - High rush (>8 items): clean ceiling at 1.5x max (never frantic or crazy)
+        let speedMultiplier = 1.0;
+        if (totalBacklog <= 1) {
+          speedMultiplier = 0.85;
+        } else if (totalBacklog <= 4) {
+          speedMultiplier = 1.0;
+        } else if (totalBacklog <= 8 || giftBacklog >= 2) {
+          speedMultiplier = 1.25;
+        } else {
+          speedMultiplier = 1.5;
+        }
+
+        const effectiveSpeed = Math.max(0.6, Math.min(1.8, (speed || 1.0) * speedMultiplier));
 
         const tl = gsap.timeline({ onUpdate: () => markSceneDirty(true) });
         // Apply backlog acceleration to the actual card drawing (not just the return-home move)
@@ -2685,6 +2701,7 @@
       console.error("Queue loop error:", queueErr);
     } finally {
       isPrinting = false;
+      lastActivityTimestamp = Date.now();
       hidePill();
     }
   }
@@ -2718,10 +2735,10 @@
     if (isPrinting) return;
     if (queue.length || commentQueue.length || tapQueue.length || joinQueue.length) {
       processQueue();
-    } else if (Date.now() - lastActivityTimestamp >= 2200) {
+    } else if (Date.now() - lastActivityTimestamp >= 6500) {
       enqueueMockIdleEvent();
     }
-  }, 1800);
+  }, 1500);
 
   // Clear Paper Action
   function clearPaper() {

@@ -460,8 +460,8 @@
         <span>Plotter Drawing Speed</span>
       </div>
       <div class="slider-row">
-        <input type="range" id="speedSlider" min="0.5" max="3" step="0.1" value="1.5">
-        <span id="speedVal" class="slider-val">1.5x</span>
+        <input type="range" id="speedSlider" min="0.5" max="3" step="0.1" value="1.0">
+        <span id="speedVal" class="slider-val">1.0x</span>
       </div>
     </div>
 
@@ -652,7 +652,7 @@
       chkDrawTaps: $("chkDrawTaps").checked,
       chkMockIdle: $("chkMockIdle").checked,
       chkPencilSfx: $("chkPencilSfx").checked,
-      speed: parseFloat($("speedSlider").value) || 1.5,
+      speed: parseFloat($("speedSlider").value) || 1.0,
       split: $("chkSplit").checked
     };
     sendMsg({ type: "config", config });
