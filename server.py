@@ -474,9 +474,9 @@ class Hub:
 
     @staticmethod
     def _tier(gname: str, unit: int, total: int) -> int:
-        if total >= 99 or unit >= 99 or gname in VIP_GIFT_NAMES:
-            return 2
-        return 1 if (total >= 20 or unit >= 20) else 0
+        if total >= 100 or unit >= 100 or gname in VIP_GIFT_NAMES:
+            return 2  # Legendary VVIP (100+ coins)
+        return 1 if (total >= 30 or unit >= 30 or gname in ["doughnut", "donut"]) else 0  # Big VIP (donut upwards, 30-99 coins)
 
     @staticmethod
     def _user_key(user) -> str:

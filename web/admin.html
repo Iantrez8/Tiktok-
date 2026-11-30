@@ -475,9 +475,10 @@
       <div class="btn-grid">
         <button id="btnTestRose" class="btn-test">🌹 Rose (1)</button>
         <button id="btnTestPair" class="btn-test">🌹x2 Pair</button>
-        <button id="btnTestBig" class="btn-test amber">🍩 VIP Donut</button>
-        <button id="btnTestVvip" class="btn-test gold">👑 VVIP Galaxy</button>
-        <button id="btnTestTop1" class="btn-test gold">👑 TOP 1 Rank</button>
+        <button id="btnTestBig" class="btn-test amber">🍩 VIP Donut (30)</button>
+        <button id="btnTestHearts100" class="btn-test gold">✨ 100+ Hand Hearts</button>
+        <button id="btnTestVvip" class="btn-test gold">👑 Legendary Galaxy</button>
+        <button id="btnTestTop1" class="btn-test gold">👑 TOP 1 Universe</button>
         <button id="btnTestTap" class="btn-test rose">❤️ Tap Hero</button>
         <button id="btnTestJoin" class="btn-test">👋 Welcome</button>
         <button id="btnTestShare" class="btn-test purple">↗️ Share</button>
@@ -684,7 +685,10 @@
     sendMsg({ type: "gift", name: m2.name, handle: m2.handle, avatar: m2.src, gift: "Rose", count: 1, forcePair: true });
   };
   $("btnTestBig").onclick = () => {
-    sendMsg({ type: "gift", name: "Dek_$LM@", handle: "dek_slm", avatar: "avatars/dek_slm.jpg", gift: "Doughnut", count: 1, coins: 30, giftType: "big" });
+    sendMsg({ type: "gift", name: "Tiara", handle: "tentadoratiara", avatar: "avatars/tiara_abrhy.jpg", gift: "Doughnut", count: 1, coins: 30, giftType: "big" });
+  };
+  $("btnTestHearts100").onclick = () => {
+    sendMsg({ type: "gift", name: "Sophia", handle: "sophia_vip", avatar: "avatars/ref_sophia_vip.png", gift: "Hand Hearts", count: 1, coins: 100, vvip: true });
   };
   $("btnTestVvip").onclick = () => {
     sendMsg({ type: "gift", name: "Simba Fx", handle: "simba_fx", avatar: "avatars/simba_fx.jpg", gift: "Galaxy", count: 1, coins: 1000, vvip: true });

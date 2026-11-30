@@ -1784,52 +1784,206 @@
     });
   }
 
-  // Festive filigree ornament helper for Big VIP / VVIP cards
-  function drawFestiveCorners(ctx, cx, cy, r) {
+  // Chinese Lantern Ornament (matching reference image)
+  function drawChineseLantern(ctx, lx, ly, lwidth, lheight) {
     ctx.save();
-    const petals = (px, py, size, col) => {
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.fillStyle = col;
-      for (let i = 0; i < 6; i++) {
-        ctx.rotate((Math.PI * 2) / 6);
-        ctx.beginPath();
-        ctx.ellipse(size * 0.65, 0, size * 0.55, size * 0.24, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = "#f59e0b";
-      ctx.beginPath();
-      ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    };
-    petals(cx - r - 48, cy - 38, 15, "#dc2626");
-    petals(cx + r + 48, cy - 38, 15, "#dc2626");
-    petals(cx - r - 38, cy + 44, 11, "#15803d");
-    petals(cx + r + 38, cy + 44, 11, "#15803d");
-    // Gold filigree arcs flanking portrait
-    ctx.strokeStyle = "rgba(217, 119, 6, 0.55)";
-    ctx.lineWidth = 3;
+    // Hanging cord from ceiling
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(cx - r - 18, cy + 4, 22, Math.PI * 0.7, Math.PI * 1.4);
+    ctx.moveTo(lx, ly - 35);
+    ctx.lineTo(lx, ly);
+    ctx.stroke();
+
+    // Top gold cap
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(lx - lwidth * 0.32, ly, lwidth * 0.64, 6);
+
+    // Red ribbed body
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.ellipse(lx, ly + lheight / 2, lwidth / 2, lheight / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Golden vertical ribs
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.8)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(lx, ly + lheight / 2, lwidth * 0.26, lheight / 2, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx + r + 18, cy + 4, 22, -Math.PI * 0.4, Math.PI * 0.3);
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx, ly + lheight);
+    ctx.stroke();
+
+    // Bottom gold cap
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(lx - lwidth * 0.32, ly + lheight - 6, lwidth * 0.64, 6);
+
+    // Hanging gold tassel
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly + lheight);
+    ctx.lineTo(lx, ly + lheight + 22);
+    ctx.stroke();
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.arc(lx, ly + lheight + 7, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Blossom flower ornament
+  function drawBlossom(ctx, px, py, size, petalColor, centerColor = "#f59e0b") {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = petalColor;
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate((Math.PI * 2) / 6);
+      ctx.beginPath();
+      ctx.ellipse(size * 0.62, 0, size * 0.52, size * 0.26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.12)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = centerColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Auspicious golden clouds (traditional swirling cloud arcs)
+  function drawAuspiciousClouds(ctx, cx, cy, r) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(217, 119, 6, 0.45)";
+    ctx.lineWidth = 3.5;
+    // Left cloud swirl
+    ctx.beginPath();
+    ctx.arc(cx - r - 25, cy - r * 0.3, 24, Math.PI * 0.6, Math.PI * 1.8);
+    ctx.arc(cx - r - 8, cy - r * 0.5, 18, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.stroke();
+    // Right cloud swirl
+    ctx.beginPath();
+    ctx.arc(cx + r + 25, cy - r * 0.3, 24, -Math.PI * 0.8, Math.PI * 0.4);
+    ctx.arc(cx + r + 8, cy - r * 0.5, 18, -Math.PI * 1.1, Math.PI * 0.1);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Draw Big Card (matching reference VIP style) with Gift Sticker & festive VIP badge
+  // Lotus base crest under portrait
+  function drawLotusCrest(ctx, cx, cy, r) {
+    ctx.save();
+    const ly = cy + r;
+    // Lotus curved petals (blue & white)
+    ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
+    ctx.strokeStyle = "#0284c7";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 40, ly - 6);
+    ctx.quadraticCurveTo(cx - 20, ly + 16, cx, ly + 8);
+    ctx.quadraticCurveTo(cx + 20, ly + 16, cx + 40, ly - 6);
+    ctx.quadraticCurveTo(cx + 18, ly + 4, cx, ly + 2);
+    ctx.quadraticCurveTo(cx - 18, ly + 4, cx - 40, ly - 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Center jewel / bead
+    ctx.fillStyle = "#0284c7";
+    ctx.beginPath();
+    ctx.arc(cx, ly + 2, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Layered Pink Heart (matching reference image)
+  function drawLayeredHeart(ctx, x, y, w, h) {
+    ctx.save();
+    const topCurveH = h * 0.3;
+    // Outer salmon/pink heart
+    ctx.fillStyle = "#fda4af";
+    ctx.beginPath();
+    ctx.moveTo(x, y + topCurveH);
+    ctx.bezierCurveTo(x, y, x - w / 2, y, x - w / 2, y + topCurveH);
+    ctx.bezierCurveTo(x - w / 2, y + (h + topCurveH) / 2, x, y + (h + topCurveH) / 2, x, y + h);
+    ctx.bezierCurveTo(x, y + (h + topCurveH) / 2, x + w / 2, y + (h + topCurveH) / 2, x + w / 2, y + topCurveH);
+    ctx.bezierCurveTo(x + w / 2, y, x, y, x, y + topCurveH);
+    ctx.fill();
+    ctx.strokeStyle = "#f43f5e";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Inner white heart
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    const iw = w * 0.58, ih = h * 0.58, iy = y + 10;
+    const itop = ih * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(x, iy + itop);
+    ctx.bezierCurveTo(x, iy, x - iw / 2, iy, x - iw / 2, iy + itop);
+    ctx.bezierCurveTo(x - iw / 2, iy + (ih + itop) / 2, x, iy + (ih + itop) / 2, x, iy + ih);
+    ctx.bezierCurveTo(x, iy + (ih + itop) / 2, x + iw / 2, iy + (ih + itop) / 2, x + iw / 2, iy + itop);
+    ctx.bezierCurveTo(x + iw / 2, iy, x, iy, x, iy + itop);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Festive artwork flanking Big VIP portrait (matching reference image)
+  function drawBigVipFestiveArtwork(ctx, cx, cy, r) {
+    // 1. Two hanging red Chinese lanterns at top-left
+    drawChineseLantern(ctx, cx - r - 42, cy - r - 15, 38, 52);
+    drawChineseLantern(ctx, cx - r - 88, cy - r + 30, 32, 44);
+
+    // 2. Auspicious golden clouds
+    drawAuspiciousClouds(ctx, cx, cy, r);
+
+    // 3. Cherry blossoms (red and white)
+    drawBlossom(ctx, cx + r + 46, cy - r + 36, 17, "#dc2626"); // Red blossom top right
+    drawBlossom(ctx, cx + r + 82, cy - r + 80, 15, "#ffffff", "#dc2626"); // White blossom
+    drawBlossom(ctx, cx + r + 56, cy + 24, 14, "#dc2626"); // Red blossom mid right
+    drawBlossom(ctx, cx - r - 38, cy + 68, 13, "#ffffff", "#dc2626"); // White blossom lower left
+
+    // 4. Lotus base crest under portrait
+    drawLotusCrest(ctx, cx, cy, r);
+  }
+
+  // Regal corner flourish for Legendary VVIP double golden frame
+  function drawRegalCornerFlourish(ctx, x, y, size, flipX = 1, flipY = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flipX, flipY);
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(6, 6);
+    ctx.lineTo(size, 6);
+    ctx.moveTo(6, 6);
+    ctx.lineTo(6, size);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(14, 14, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw Big Card (Donut upwards, 30-99 coins): matches reference Image with Chinese lanterns, blossoms, layered heart & [ VIP ] stamp
   function animateBigCard(timeline, y, name, avatarImg, handle = "", giftText = "", rankText = "", giftMeta = null) {
-    const w = 680, h = 450;
+    const w = 780, h = 620;
     const x = (BUFFER_W - w) / 2;
     const cx = BUFFER_W / 2;
-    const cy = y + 170;
-    const r = 136;
-    const showFollow = q.get("follow") === "1";
+    const cy = y + 225;
+    const r = 126;
     const cleanHandle = String(handle || name || "vip").replace(/^@/, "").trim();
 
-    // Step 1: Draw First Line across the top with corner tick marks
+    // Step 1: Draw First Line across the top with corner tick marks (bold outer frame)
     const topProgress = { t: 0 };
     timeline.to(carriageGroup.position, { x: canvasXto3D(x), duration: 0.25 / speed, ease: "power2.out" });
     timeline.to(gantryGroup.position, { z: canvasYto3D(y + 16), duration: 0.25 / speed, ease: "power2.out" }, "<");
@@ -1847,7 +2001,7 @@
         setPenPosition(curX, y);
 
         pCtx.strokeStyle = "#1c1917";
-        pCtx.lineWidth = 5;
+        pCtx.lineWidth = 6;
         pCtx.beginPath();
         pCtx.moveTo(x, y + 16);
         pCtx.lineTo(x, y);
@@ -1856,20 +2010,20 @@
         markPaperDirty();
       }
     });
-    // Draw right corner tick & decorative filigree flanking portrait
+    // Draw right corner tick & festive lanterns, blossoms, and lotus crest flanking portrait
     timeline.call(() => {
       pCtx.strokeStyle = "#1c1917";
-      pCtx.lineWidth = 5;
+      pCtx.lineWidth = 6;
       pCtx.beginPath();
       pCtx.moveTo(x + w, y);
       pCtx.lineTo(x + w, y + 16);
       pCtx.stroke();
 
-      drawFestiveCorners(pCtx, cx, cy, r);
+      drawBigVipFestiveArtwork(pCtx, cx, cy, r);
       markPaperDirty();
     });
 
-    // Step 2: Draw Avatar Circle with Golden Ring
+    // Step 2: Draw Avatar Circle with clean dark ring & sketch photo
     timeline.to(carriageGroup.position, { x: canvasXto3D(cx + r), duration: 0.2 / speed, ease: "power2.out" });
     timeline.to(gantryGroup.position, { z: canvasYto3D(cy), duration: 0.2 / speed, ease: "power2.out" }, "<");
 
@@ -1889,8 +2043,8 @@
         if (avatarImg) drawAvatarCover(pCtx, avatarImg, cx, cy, r);
         pCtx.restore();
 
-        pCtx.lineWidth = 5.5;
-        pCtx.strokeStyle = "#d97706";
+        pCtx.lineWidth = 5;
+        pCtx.strokeStyle = "#1c1917";
         pCtx.beginPath();
         pCtx.arc(cx, cy, r, -Math.PI / 2, theta);
         pCtx.stroke();
@@ -1898,15 +2052,15 @@
       },
       onComplete: () => {
         if (giftMeta) {
-          drawGiftAttachment(pCtx, cx + r * 0.74, cy + r * 0.74, 32, giftMeta.giftImg, giftMeta.giftName || "Doughnut", giftMeta.count || 1, "#d97706");
+          drawGiftAttachment(pCtx, cx + r * 0.72, cy + r * 0.72, 34, giftMeta.giftImg, giftMeta.giftName || "Doughnut", giftMeta.count || 1, "#d97706");
           markPaperDirty(true);
         }
       }
     });
 
-    // Step 3: Write Big Name, thank-you flourish + crisp red [ VIP ] stamp
+    // Step 3: Draw Bottom-Left Layered Pink Heart + "thank you! ♡ [Name] 💙"
     const textProgress = { t: 0 };
-    const textStartX = cx - 220, textEndX = cx + 220, textY = y + 365;
+    const textStartX = x + 40, textEndX = x + w - 200, textY = y + h - 80;
     timeline.to(carriageGroup.position, { x: canvasXto3D(textStartX), duration: 0.2 / speed });
     timeline.to(gantryGroup.position, { z: canvasYto3D(textY), duration: 0.2 / speed }, "<");
 
@@ -1915,54 +2069,36 @@
       duration: 0.65 / speed,
       ease: "none",
       onStart: () => {
-        pCtx.font = "italic bold 36px sans-serif";
-        pCtx.fillStyle = "#1c1917";
-        pCtx.textAlign = "center";
-        pCtx.fillText("♡ " + name + " ♡", cx, textY, w - 260);
+        // Draw Layered Pink Heart above text
+        drawLayeredHeart(pCtx, x + 82, y + h - 165, 68, 62);
 
-        if (showFollow) {
-          pCtx.font = "900 22px 'Arial Black', Impact, sans-serif";
-          pCtx.fillStyle = "#b91c1c";
-          pCtx.fillText(`★ FOLLOW @${cleanHandle} ★`, cx, textY + 38, w - 240);
-        } else if (giftText) {
-          pCtx.font = "bold 18px sans-serif";
-          pCtx.fillStyle = "#92400e";
-          pCtx.fillText(giftText, cx, textY + 36, w - 240);
-        }
-
-        // Cursive "thank you!" flourish on bottom-left (mirrors reference VIP sheet)
-        pCtx.save();
-        pCtx.font = "italic 24px Georgia, serif";
+        // Cursive "thank you!"
+        pCtx.font = "italic bold 32px 'Brush Script MT', cursive, Georgia, serif";
         pCtx.fillStyle = "#b45309";
         pCtx.textAlign = "left";
-        pCtx.fillText("thank you!", x + 28, y + h - 30);
-        pCtx.font = "20px sans-serif";
-        pCtx.fillStyle = "#e11d48";
-        pCtx.fillText("💗", x + 52, y + h - 56);
-        pCtx.restore();
+        pCtx.fillText("thank you!", x + 38, textY);
 
-        // Crisp red [ VIP ] stamp inside right border
-        pCtx.save();
-        pCtx.translate(x + w - 150, cy + 95);
-        pCtx.rotate(0.06);
-        pCtx.strokeStyle = "#dc2626";
-        pCtx.lineWidth = 3.5;
-        pCtx.strokeRect(0, 0, 112, 42);
-        pCtx.font = "900 24px 'Impact', 'Arial Black', sans-serif";
-        pCtx.fillStyle = "#dc2626";
+        // Supporter Name with emojis
+        pCtx.font = "italic bold 28px sans-serif";
+        pCtx.fillStyle = "#1c1917";
+        pCtx.fillText("♡ " + name + " 💙 👓 ♡", x + 185, textY, w - 380);
+
+        // Bottom shoutout: "Hit follow on @handle now."
+        pCtx.font = "bold 24px 'Georgia', sans-serif";
+        pCtx.fillStyle = "#b91c1c";
         pCtx.textAlign = "center";
-        pCtx.fillText("VIP", 56, 30);
-        pCtx.restore();
+        pCtx.fillText(`♡ Hit follow on @${cleanHandle} now. ♡`, cx, y + h - 22);
+
         markPaperDirty();
       },
       onUpdate: () => {
         const curX = textStartX + (textEndX - textStartX) * textProgress.t;
-        const wiggle = Math.sin(textProgress.t * Math.PI * 18) * 14;
+        const wiggle = Math.sin(textProgress.t * Math.PI * 18) * 12;
         setPenPosition(curX, textY + wiggle);
       }
     });
 
-    // Step 4: "then encloses the left frame" - Down right edge, across bottom, up left edge
+    // Step 4: Enclose the outer frame - Down right edge, across bottom, up left edge
     const encloseProgress = { t: 0 };
     timeline.to(carriageGroup.position, { x: canvasXto3D(x + w), duration: 0.2 / speed });
     timeline.to(gantryGroup.position, { z: canvasYto3D(y + 16), duration: 0.2 / speed }, "<");
@@ -1975,7 +2111,7 @@
         const t = encloseProgress.t;
         let curX, curY;
         pCtx.strokeStyle = "#1c1917";
-        pCtx.lineWidth = 5;
+        pCtx.lineWidth = 6;
         pCtx.beginPath();
         pCtx.moveTo(x + w, y + 16);
 
@@ -2003,19 +2139,58 @@
         markPaperDirty(true);
       }
     });
+
+    // Step 5: Physical Mechanical Stamp Drops to apply Slanted Red [ VIP ] rubber ink stamp
+    timeline.to(carriageGroup.position, { x: 0, duration: 0.25 / speed });
+    timeline.to(gantryGroup.position, { z: -4.78, duration: 0.25 / speed }, "<");
+
+    const stampX = x + w - 120, stampY = y + h - 110;
+    timeline.call(() => {
+      stampGroup.position.set(canvasXto3D(stampX), 22.0, canvasYto3D(stampY));
+      stampGroup.scale.set(1, 1, 1);
+      stampGroup.visible = true;
+    });
+    timeline.to(stampGroup.position, { y: 0.45, duration: 0.26 / speed, ease: "power3.in" });
+    timeline.to(stampGroup.scale, { y: 0.88, duration: 0.05 / speed });
+    timeline.call(() => {
+      // Slanted red rubber ink stamp [ VIP ] exactly matching reference image
+      pCtx.save();
+      pCtx.translate(x + w - 180, y + h - 135);
+      pCtx.rotate(-0.16); // ~ -9 degrees tilt
+      pCtx.fillStyle = "rgba(220, 38, 38, 0.08)";
+      pCtx.fillRect(0, 0, 148, 56);
+      pCtx.strokeStyle = "#b91c1c";
+      pCtx.lineWidth = 4.5;
+      pCtx.strokeRect(0, 0, 148, 56);
+      // Inner thin border for authentic rubber stamp double-line
+      pCtx.lineWidth = 1.5;
+      pCtx.strokeRect(4, 4, 140, 48);
+      pCtx.font = "900 34px 'Impact', 'Arial Black', sans-serif";
+      pCtx.fillStyle = "#b91c1c";
+      pCtx.textAlign = "center";
+      pCtx.fillText("VIP", 74, 40);
+      pCtx.restore();
+      markPaperDirty(true);
+      playStampThud();
+    });
+    timeline.to(stampGroup.scale, { y: 1.0, duration: 0.08 / speed });
+    timeline.to(stampGroup.position, { y: 1.2, duration: 0.12 / speed, ease: "power1.out" });
+    timeline.to(stampGroup.position, { y: 25.0, duration: 0.32 / speed, ease: "power2.in" });
+    timeline.call(() => {
+      stampGroup.visible = false;
+    });
   }
 
-  // Draw VIP Full-Width Banner with Royal Crown & TOP 1 Rank (matching Image 1 & Image 3)
-  function animateVvipCard(timeline, y, name, avatarImg, rank = 1, rankText = "TOP 1", crownImg = null, handle = "", giftMeta = null) {
-    // Proportioned matching Image 1: generous margins from paper edge, NOT edge-to-edge
-    const w = 680, h = 510;
+  // Draw Legendary VVIP Masterpiece Card (100+ coins: Galaxy, Lion, Universe, Money Gun, etc.)
+  function animateVvipCard(timeline, y, name, avatarImg, rank = 1, rankText = "LEGENDARY VVIP", crownImg = null, handle = "", giftMeta = null) {
+    const w = 820, h = 680;
     const x = (BUFFER_W - w) / 2;
     const cx = BUFFER_W / 2;
-    const cy = y + 212;
-    const r = 112;
+    const cy = y + 255;
+    const r = 128;
     const cleanHandle = String(handle || name || "vip").replace(/^@/, "").trim();
 
-    // Phase 1: "first the first line" across top with corner ticks (matching Image 1)
+    // Phase 1: Draw Golden Double Outer Frame with Corner Royal Flourishes
     const topProgress = { t: 0 };
     timeline.to(carriageGroup.position, { x: canvasXto3D(x), duration: 0.25 / speed, ease: "power2.out" });
     timeline.to(gantryGroup.position, { z: canvasYto3D(y + 18), duration: 0.25 / speed, ease: "power2.out" }, "<");
@@ -2025,40 +2200,75 @@
       duration: 0.42 / speed,
       ease: "none",
       onStart: () => {
-        ledMat.color.setHex(0xef4444);
-        penGlowLight.color.setHex(0xf43f5e);
+        ledMat.color.setHex(0xf59e0b);
+        penGlowLight.color.setHex(0xf59e0b);
       },
       onUpdate: () => {
         const curX = x + w * topProgress.t;
         setPenPosition(curX, y);
 
-        pCtx.strokeStyle = "#1c1917";
-        pCtx.lineWidth = 4.5;
+        // Outer Royal Gold border
+        pCtx.strokeStyle = "#d97706";
+        pCtx.lineWidth = 6;
         pCtx.beginPath();
         pCtx.moveTo(x, y + 18);
         pCtx.lineTo(x, y);
         pCtx.lineTo(curX, y);
         pCtx.stroke();
+
+        // Inner fine obsidian line
+        pCtx.strokeStyle = "#1c1917";
+        pCtx.lineWidth = 2.5;
+        pCtx.beginPath();
+        pCtx.moveTo(x + 8, y + 18);
+        pCtx.lineTo(x + 8, y + 8);
+        pCtx.lineTo(Math.max(x + 8, curX - 8), y + 8);
+        pCtx.stroke();
         markPaperDirty();
       }
     });
+
     timeline.call(() => {
+      // Right corner ticks
+      pCtx.strokeStyle = "#d97706";
+      pCtx.lineWidth = 6;
       pCtx.beginPath();
       pCtx.moveTo(x + w, y);
       pCtx.lineTo(x + w, y + 18);
       pCtx.stroke();
+
+      // Corner flourishes
+      drawRegalCornerFlourish(pCtx, x, y, 40, 1, 1);
+      drawRegalCornerFlourish(pCtx, x + w, y, 40, -1, 1);
+      drawRegalCornerFlourish(pCtx, x, y + h, 40, 1, -1);
+      drawRegalCornerFlourish(pCtx, x + w, y + h, 40, -1, -1);
+
+      // Top Plaque: "👑 ★ LEGENDARY VVIP ★ 👑"
+      pCtx.save();
+      const plaqueW = 380, plaqueH = 38;
+      const px = cx - plaqueW / 2, py = y + 14;
+      pCtx.fillStyle = "#7f1d1d";
+      pCtx.fillRect(px, py, plaqueW, plaqueH);
+      pCtx.strokeStyle = "#f59e0b";
+      pCtx.lineWidth = 3;
+      pCtx.strokeRect(px, py, plaqueW, plaqueH);
+      pCtx.font = "900 21px 'Impact', 'Arial Black', sans-serif";
+      pCtx.fillStyle = "#fef08a";
+      pCtx.textAlign = "center";
+      pCtx.fillText("👑 ★ LEGENDARY VVIP ★ 👑", cx, py + 26);
+      pCtx.restore();
+
       markPaperDirty();
     });
 
-    // Phase 2: "then it draws down nicely"
-    // 2A: Move to Avatar Circle Perimeter & sketch user photo
+    // Phase 2: Sketch Avatar Portrait
     timeline.to(carriageGroup.position, { x: canvasXto3D(cx + r), duration: 0.2 / speed, ease: "power2.out" });
     timeline.to(gantryGroup.position, { z: canvasYto3D(cy), duration: 0.2 / speed, ease: "power2.out" }, "<");
 
     const circleProgress = { t: 0 };
     timeline.to(circleProgress, {
       t: 1,
-      duration: 0.75 / speed,
+      duration: 0.8 / speed,
       ease: "none",
       onUpdate: () => {
         const theta = 2 * Math.PI * circleProgress.t - Math.PI / 2;
@@ -2075,11 +2285,10 @@
       }
     });
 
-    // 2B: Move pen up to Crown Peak & Flaming Wings
+    // Phase 3: Pen moves up to trace Royal Crown & Flaming Angel Wings
     timeline.to(carriageGroup.position, { x: canvasXto3D(cx), duration: 0.2 / speed, ease: "power2.out" });
     timeline.to(gantryGroup.position, { z: canvasYto3D(cy - r - 55), duration: 0.2 / speed, ease: "power2.out" }, "<");
 
-    // Animate pen tracing royal crown and flaming wings
     const crownProgress = { t: 0 };
     timeline.to(crownProgress, {
       t: 1,
@@ -2087,70 +2296,46 @@
       ease: "none",
       onUpdate: () => {
         const a = crownProgress.t * Math.PI * 2;
-        const curX = cx + Math.sin(a) * (r + 42);
-        const curY = (cy - r - 30) + Math.cos(a) * 22;
+        const curX = cx + Math.sin(a) * (r + 48);
+        const curY = (cy - r - 30) + Math.cos(a) * 24;
         setPenPosition(curX, curY);
       }
     });
 
-    // Draw VIP Royal Crown, Flaming Wings, and TOP 1 Plaque
+    // Draw Royal Crown, Wings, and Gold Rings
     timeline.call(() => {
-      if (crownImg) {
-        const scale = (r * 2) / 196;
-        const sw = 500 * scale;
-        const sh = 380 * scale;
-        pCtx.drawImage(crownImg, cx - 250 * scale, cy - 210 * scale, sw, sh);
-      } else {
-        drawVipCrownOrnament(pCtx, cx, cy, r, rankText);
-      }
+      drawVipCrownOrnament(pCtx, cx, cy, r, rankText);
       if (giftMeta) {
-        drawGiftAttachment(pCtx, cx - r * 0.78, cy + r * 0.62, 30, giftMeta.giftImg, giftMeta.giftName || "Galaxy", giftMeta.count || 1, "#d97706");
+        drawGiftAttachment(pCtx, cx - r * 0.78, cy + r * 0.65, 34, giftMeta.giftImg, giftMeta.giftName || "Galaxy", giftMeta.count || 1, "#d97706");
       }
       markPaperDirty(true);
     });
 
-    // 2C: Pen traces lower laurel crest under avatar (where pen is in Image 1)
-    timeline.to(carriageGroup.position, { x: canvasXto3D(cx - 50), duration: 0.18 / speed });
-    timeline.to(gantryGroup.position, { z: canvasYto3D(cy + r + 15), duration: 0.18 / speed }, "<");
-
-    const laurelProgress = { t: 0 };
-    timeline.to(laurelProgress, {
-      t: 1,
-      duration: 0.4 / speed,
-      ease: "none",
-      onUpdate: () => {
-        const curX = cx - 50 + 100 * laurelProgress.t;
-        setPenPosition(curX, cy + r + 15 + Math.sin(laurelProgress.t * Math.PI) * 6);
-      }
-    });
-
-    // 2D: Cursive "thank you! 💖", bold User Name, and "FOLLOW @username" callout
+    // Phase 4: Handwriting & Prestigious Shoutouts
     timeline.call(() => {
-      // Left script (explicit left alignment inside card margin so it never crosses left border)
+      // Bottom-Left Script
       pCtx.save();
-      pCtx.translate(x + 36, cy + 145);
-      pCtx.rotate(-0.06);
-      pCtx.font = "italic bold 32px cursive, sans-serif";
-      pCtx.fillStyle = "#dc2626";
+      pCtx.translate(x + 40, y + h - 130);
+      pCtx.font = "italic bold 32px 'Brush Script MT', cursive, Georgia, serif";
+      pCtx.fillStyle = "#b45309";
       pCtx.textAlign = "left";
-      pCtx.fillText("thank you! 💖", 0, 0);
+      pCtx.fillText("thank you so much! 💖", 0, 0);
+
+      pCtx.font = "900 32px sans-serif";
+      pCtx.fillStyle = "#1c1917";
+      pCtx.fillText(`👑 ♡ ${name} ♡ 👑`, 0, 42, w - 360);
       pCtx.restore();
 
-      // User name
-      pCtx.font = "900 35px sans-serif";
-      pCtx.fillStyle = "#1c1917";
-      pCtx.textAlign = "center";
-      pCtx.fillText("♡ " + name + " ♡", cx, cy + 195);
-
-      // Printed "FOLLOW @username" Shoutout Banner at bottom of VIP card
-      pCtx.font = "900 23px 'Arial Black', Impact, sans-serif";
+      // Bottom Shoutout: "👑 ★ TOP SUPPORTER · Hit follow on @handle now! ★ 👑"
+      pCtx.font = "900 24px 'Arial Black', Impact, sans-serif";
       pCtx.fillStyle = "#b91c1c";
       pCtx.textAlign = "center";
-      pCtx.fillText(`★ FOLLOW @${cleanHandle} ★`, cx, cy + 232);
+      pCtx.fillText(`👑 ★ TOP SUPPORTER · HIT FOLLOW ON @${cleanHandle} NOW! ★ 👑`, cx, y + h - 22);
+
       markPaperDirty(true);
     });
 
-    // Phase 3: "then encloses the left frame" - Down right edge, across bottom, up left edge
+    // Phase 5: Enclose outer frame
     const encloseProgress = { t: 0 };
     timeline.to(carriageGroup.position, { x: canvasXto3D(x + w), duration: 0.22 / speed });
     timeline.to(gantryGroup.position, { z: canvasYto3D(y + 18), duration: 0.22 / speed }, "<");
@@ -2162,8 +2347,8 @@
       onUpdate: () => {
         const t = encloseProgress.t;
         let curX, curY;
-        pCtx.strokeStyle = "#1c1917";
-        pCtx.lineWidth = 4.5;
+        pCtx.strokeStyle = "#d97706";
+        pCtx.lineWidth = 6;
         pCtx.beginPath();
         pCtx.moveTo(x + w, y + 18);
 
@@ -2192,37 +2377,40 @@
       }
     });
 
-    // Phase 4: Pen returns home before physical mechanical stamp drops
+    // Phase 6: Physical Stamp Mechanism Drops to apply Slanted Gold/Ruby [ ★ LEGENDARY VVIP ★ ] Stamp
     timeline.to(carriageGroup.position, { x: 0, duration: 0.28 / speed });
     timeline.to(gantryGroup.position, { z: -4.78, duration: 0.28 / speed }, "<");
 
-    // Physical Stamp Mechanism Drop, Rebound & Complete Retraction out of sight
+    const stampX = x + w - 120, stampY = y + h - 110;
     timeline.call(() => {
-      stampGroup.position.set(canvasXto3D(x + w - 100), 22.0, canvasYto3D(cy + 145));
+      stampGroup.position.set(canvasXto3D(stampX), 22.0, canvasYto3D(stampY));
       stampGroup.scale.set(1, 1, 1);
       stampGroup.visible = true;
     });
     timeline.to(stampGroup.position, { y: 0.45, duration: 0.28 / speed, ease: "power3.in" });
     timeline.to(stampGroup.scale, { y: 0.88, duration: 0.05 / speed });
     timeline.call(() => {
-      // Stamp Red [ VVIP ] Impression neatly inside right card border
       pCtx.save();
-      pCtx.translate(x + w - 165, cy + 125);
-      pCtx.rotate(0.04);
+      pCtx.translate(x + w - 215, y + h - 145);
+      pCtx.rotate(-0.14); // ~ -8 degrees tilt
+      pCtx.fillStyle = "rgba(180, 83, 9, 0.12)";
+      pCtx.fillRect(0, 0, 195, 58);
+      pCtx.strokeStyle = "#b45309";
+      pCtx.lineWidth = 4.5;
+      pCtx.strokeRect(0, 0, 195, 58);
       pCtx.strokeStyle = "#dc2626";
-      pCtx.lineWidth = 4;
-      pCtx.strokeRect(0, 0, 130, 48);
-      pCtx.font = "900 28px 'Impact', 'Arial Black', sans-serif";
-      pCtx.fillStyle = "#dc2626";
+      pCtx.lineWidth = 1.5;
+      pCtx.strokeRect(4, 4, 187, 50);
+      pCtx.font = "900 24px 'Impact', 'Arial Black', sans-serif";
+      pCtx.fillStyle = "#b45309";
       pCtx.textAlign = "center";
-      pCtx.fillText("VVIP", 65, 34);
+      pCtx.fillText("★ LEGENDARY VVIP ★", 97, 38);
       pCtx.restore();
       markPaperDirty(true);
       playStampThud();
     });
     timeline.to(stampGroup.scale, { y: 1.0, duration: 0.08 / speed });
     timeline.to(stampGroup.position, { y: 1.2, duration: 0.12 / speed, ease: "power1.out" });
-    // Shoot completely back up out of the camera view into the sky
     timeline.to(stampGroup.position, { y: 25.0, duration: 0.32 / speed, ease: "power2.in" });
     timeline.call(() => {
       stampGroup.visible = false;
@@ -2256,7 +2444,7 @@
 
   function isVvip(g) {
     if (g.vvip || g.giftType === "vvip") return true;
-    if ((g.coins || 0) >= 99 || (g.unitCoins || 0) >= 99) return true;
+    if ((g.coins || 0) >= 100 || (g.unitCoins || 0) >= 100) return true;
     if (g.count >= 100) return true;
     const big = [
       "galaxy", "lion", "universe", "tiktok universe", "fireworks", "dragon", "rocket",
@@ -2271,8 +2459,8 @@
   function isBig(g) {
     if (isVvip(g)) return false;
     if (g.giftType === "big") return true;
-    if ((g.coins || 0) >= 20 || (g.unitCoins || 0) >= 20) return true;
-    if (g.count >= 20) return true;
+    if ((g.coins || 0) >= 30 || (g.unitCoins || 0) >= 30) return true;
+    if (g.count >= 30) return true;
     const big = ["doughnut", "donut", "hat", "cap", "sunglasses", "big", "perfume", "butterfly", "rosa"];
     return big.includes(String(g.gift || "").toLowerCase());
   }
@@ -2564,29 +2752,29 @@
             lastRowWasPair = false;
             consecutivePairs = 0;
             lastCardX = 294;
-            showPill(`👑 VVIP ${g1.rankText || 'TOP 1'}: ${g1.name} — FOLLOW @${String(g1.handle || g1.name).replace(/^@/, '')}`);
+            showPill(`👑 LEGENDARY VVIP: ${g1.name} — FOLLOW @${String(g1.handle || g1.name).replace(/^@/, '')}`);
             const [av1, crownImg, giftImg1] = await Promise.all([
               loadImg(g1.avatar, g1.name),
               loadImg("assets/vip_crown_top1.svg", "VVIP Crown"),
               loadGiftImg(g1.icon)
             ]);
-            const vvipNeed = placedRects.reduce((m, r) => r.y < TOP_GAP + 625 ? Math.max(m, TOP_GAP + 625 - r.y) : m, 0);
-            if (vvipNeed > 0) await animateScrollBuffer(Math.min(620, vvipNeed + 20));
-            placedRects.push({ x: 0, y: TOP_GAP, w: BUFFER_W, h: 615 });
-            animateVvipCard(tl, 65 + TOP_GAP, g1.name, av1, g1.rank, g1.rankText || "TOP 1", crownImg, g1.handle || g1.name, { giftImg: giftImg1, giftName: g1.gift || "Galaxy", count: g1.count || 1 });
+            const vvipNeed = placedRects.reduce((m, r) => r.y < TOP_GAP + 735 ? Math.max(m, TOP_GAP + 735 - r.y) : m, 0);
+            if (vvipNeed > 0) await animateScrollBuffer(Math.min(730, vvipNeed + 25));
+            placedRects.push({ x: 0, y: TOP_GAP, w: BUFFER_W, h: 725 });
+            animateVvipCard(tl, 35 + TOP_GAP, g1.name, av1, g1.rank, g1.rankText || "LEGENDARY VVIP", crownImg, g1.handle || g1.name, { giftImg: giftImg1, giftName: g1.gift || "Galaxy", count: g1.count || 1, coins: g1.coins || 1000 });
           } else if (g1.isBig) {
             openRightSlot = false;
             openLeftHandle = "";
             lastRowWasPair = false;
             consecutivePairs = 0;
             lastCardX = 294;
-            showPill(`👑 VIP: ${g1.name} — FOLLOW @${String(g1.handle || g1.name).replace(/^@/, '')}`);
+            showPill(`🍩 VIP (30+ Coins): ${g1.name} — FOLLOW @${String(g1.handle || g1.name).replace(/^@/, '')}`);
             const [av1, giftImg1] = await Promise.all([loadImg(g1.avatar, g1.name), loadGiftImg(g1.icon)]);
-            // Smoothly roll completed sheet down enough for Big Card (55 + 450 = 505 below TOP_GAP)
-            const vipNeed = placedRects.reduce((m, r) => r.y < TOP_GAP + 520 ? Math.max(m, TOP_GAP + 520 - r.y) : m, 0);
-            if (vipNeed > 0) await animateScrollBuffer(Math.min(540, vipNeed + 20));
-            placedRects.push({ x: 0, y: TOP_GAP, w: BUFFER_W, h: 510 });
-            animateBigCard(tl, 55 + TOP_GAP, g1.name, av1, g1.handle || g1.name, "", g1.rankText || "TOP", { giftImg: giftImg1, giftName: g1.gift || "Doughnut", count: g1.count || 1 });
+            // Smoothly roll completed sheet down enough for Big Card
+            const vipNeed = placedRects.reduce((m, r) => r.y < TOP_GAP + 675 ? Math.max(m, TOP_GAP + 675 - r.y) : m, 0);
+            if (vipNeed > 0) await animateScrollBuffer(Math.min(670, vipNeed + 25));
+            placedRects.push({ x: 0, y: TOP_GAP, w: BUFFER_W, h: 665 });
+            animateBigCard(tl, 35 + TOP_GAP, g1.name, av1, g1.handle || g1.name, "", g1.rankText || "VIP", { giftImg: giftImg1, giftName: g1.gift || "Doughnut", count: g1.count || 1, coins: g1.coins || 30 });
           } else {
             if (q.get("layout") !== "classic") {
               const hKey = String(g1.handle || g1.name || "").toLowerCase();
