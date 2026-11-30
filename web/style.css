@@ -1051,6 +1051,28 @@ body.split #vipBanner {
 
 body.nocontrols #controls { display: none !important; }
 
+.adminBannerRow {
+  background: rgba(30, 41, 59, 0.7);
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.adminLinkBtn {
+  flex: 1;
+  text-align: center;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  transition: opacity 0.15s;
+}
+.adminLinkBtn:hover {
+  opacity: 0.9;
+}
+
 .ctrlRow {
   display: flex;
   align-items: center;

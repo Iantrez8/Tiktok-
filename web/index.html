@@ -61,6 +61,10 @@
     <aside id="controls" class="collapsed">
       <button id="btnToggleControls" class="toggleControlsBtn" title="Toggle Streamer Controls">⚙️ Controls</button>
       <div class="ctrlContent">
+        <div class="ctrlRow adminBannerRow">
+          <a href="admin.html" target="_blank" class="adminLinkBtn" title="Open full controls on a separate screen or window">🎛️ Open Admin Page</a>
+          <button id="btnHideControls" class="smBtn" title="Hide this button on stream">🚫 Hide</button>
+        </div>
         <div class="ctrlRow">
           <span id="dot" class="dot"></span>
           <span id="statusText">Connecting to local server…</span>
@@ -77,12 +81,16 @@
           <button id="btnTop1" title="VVIP TOP 1 with Royal Crown & Flaming Wings" class="goldBtn">👑 VVIP TOP
             1</button>
           <button id="btnTestTap" title="Simulate Screen Tapper (Likes)" class="roseBtn">Tap ❤️</button>
+          <button id="btnTestJoin" title="Simulate Viewer Joining (Welcome)">Join 👋</button>
+          <button id="btnTestComment" title="Simulate Viewer Comment">Chat 💬</button>
           <button id="btnClear" title="Feed all paper">Clear</button>
         </div>
         <div class="ctrlRow">
-          <label class="toggleLabel"><input id="chkDrawTaps" type="checkbox" checked> Draw Tappers (Only when idle / no
-            gifts)</label>
-          <label class="toggleLabel"><input id="chkPencilSfx" type="checkbox" checked> Pencil Sound ✏️</label>
+          <label class="toggleLabel"><input id="chkDrawJoins" type="checkbox" checked> Welcome Joins 👋</label>
+          <label class="toggleLabel"><input id="chkDrawComments" type="checkbox" checked> Comments 💬</label>
+          <label class="toggleLabel"><input id="chkDrawTaps" type="checkbox" checked> Tappers ❤️</label>
+          <label class="toggleLabel"><input id="chkMockIdle" type="checkbox" checked> Demo Fill 🎭</label>
+          <label class="toggleLabel"><input id="chkPencilSfx" type="checkbox" checked> Pencil ✏️</label>
         </div>
         <div class="ctrlRow splitControls">
           <label class="toggleLabel"><input id="chkSplit" type="checkbox"> Split Video</label>
@@ -109,7 +117,7 @@
   <script src="lib/three.min.js"></script>
   <script src="lib/gsap.min.js"></script>
   <script src="avatars_data.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=16"></script>
 </body>
 
 </html>

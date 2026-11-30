@@ -10,6 +10,8 @@ Run:  python server.py [--user @name] [--ws-port 8765] [--http-port 8000]
 """
 import argparse
 import asyncio
+import base64
+import io
 import json
 import os
 import random
@@ -20,10 +22,32 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import httpx
 import websockets
+from PIL import Image, ImageFilter
+
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except Exception:
+    pass
+
+HTTP_CLIENT = httpx.Client(
+    follow_redirects=True,
+    timeout=httpx.Timeout(3.2, connect=2.0),
+    limits=httpx.Limits(max_keepalive_connections=24, max_connections=48),
+    headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "image/jpeg,image/png,image/webp,image/heic,image/avif,*/*;q=0.8",
+        "Referer": "https://www.tiktok.com/",
+    },
+)
 
 WEB_DIR = Path(__file__).parent / "web"
-ALLOWED_IMG_HOSTS = ("tiktokcdn", "byteimg", "muscdn", "tiktok.com", "ibytedtos", "bytedance", "tiktok")
+ALLOWED_IMG_HOSTS = (
+    "tiktokcdn", "byteimg", "muscdn", "tiktok.com", "ibytedtos",
+    "bytedance", "tiktok", "ttwstatic", "tikcdn", "akamaized", "musical.ly",
+)
 IMG_CACHE: dict[str, tuple[bytes, str]] = {}
 IMG_CACHE_MAX = 500
 BLANK_1PX_PNG = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82'
@@ -37,16 +61,24 @@ class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        if not self.path.startswith("/img"):
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
         super().end_headers()
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/img":
-            return self.proxy_image(urllib.parse.parse_qs(parsed.query).get("u", [""])[0])
+            qs = urllib.parse.parse_qs(parsed.query)
+            urls = [qs.get("u", [""])[0]] + qs.get("alt", [])
+            return self.proxy_image([u for u in urls if u])
         super().do_GET()
 
-    def proxy_image(self, url: str):
-        data, ctype = fetch_and_cache_image(url)
+    def proxy_image(self, urls):
+        data, ctype = None, "image/jpeg"
+        for url in urls:  # primary avatar URL first, then backup CDN URLs
+            data, ctype = fetch_and_cache_image(url)
+            if data:
+                break
         if not data:
             self.send_response(404)
             self.end_headers()
@@ -60,12 +92,57 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def prefetch_images(urls):
+    """Warm the image cache in the background the moment an event arrives (adds zero delay to printing)."""
+    def run():
+        for u in urls:
+            data, _ = fetch_and_cache_image(u)
+            if data:
+                return
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _transcode_to_jpeg(raw: bytes, max_px: int = 512) -> bytes | None:
+    """Decode ANY image format (HEIC/ftypmif1, AVIF, WebP, PNG) into ultra-sharp 4:4:4 RGB JPEG."""
+    if not raw or len(raw) < 64:
+        return None
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            im.load()
+            if im.width < 4 or im.height < 4:
+                return None
+            if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+                rgba = im.convert("RGBA")
+                bg = Image.new("RGB", rgba.size, (235, 220, 184))
+                bg.paste(rgba, mask=rgba.split()[3])
+                rgb = bg
+            else:
+                rgb = im.convert("RGB")
+            orig_w, orig_h = rgb.width, rgb.height
+            if max(orig_w, orig_h) > max_px:
+                rgb.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
+                rgb = rgb.filter(ImageFilter.UnsharpMask(radius=1.1, percent=125, threshold=1))
+            elif max(orig_w, orig_h) < 480:
+                # Upscale smaller avatars to 512x512 with high-grade Lanczos + edge sharpening for razor-sharp clarity
+                rgb = rgb.resize((512, 512), Image.Resampling.LANCZOS)
+                rgb = rgb.filter(ImageFilter.UnsharpMask(radius=1.6, percent=160, threshold=1))
+            out = io.BytesIO()
+            rgb.save(out, format="JPEG", quality=98, subsampling=0, optimize=True)
+            return out.getvalue()
+    except Exception as e:
+        print(f"[img] PIL decode failed ({type(e).__name__}: {e}) magic={raw[:12]!r}", flush=True)
+        return None
+
+
 def fetch_and_cache_image(url: str) -> tuple[bytes | None, str]:
-    """Download and cache a TikTok CDN image. Never caches transient failures."""
+    """Download TikTok CDN image via keep-alive httpx and normalize to browser/OBS-safe JPEG."""
     if not url:
         return None, "image/jpeg"
-    host = urllib.parse.urlparse(url).hostname or ""
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
     if not url.startswith("https://") or not any(h in host for h in ALLOWED_IMG_HOSTS):
+        print(f"[img] blocked unfamiliar host={host} url={url[:90]}", flush=True)
         return None, "image/jpeg"
 
     cached = IMG_CACHE.get(url)
@@ -74,23 +151,19 @@ def fetch_and_cache_image(url: str) -> tuple[bytes | None, str]:
 
     for attempt in range(2):
         try:
-            req = urllib.request.Request(
-                url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                    "Accept": "image/avif,image/webp,image/apng,image/jpeg,image/*,*/*;q=0.8",
-                    "Referer": "https://www.tiktok.com/"
-                }
-            )
-            with urllib.request.urlopen(req, timeout=2.5) as r:
-                data = r.read(3_000_000)
-                ctype = r.headers.get("Content-Type", "image/jpeg")
-                if data and len(data) > 100:
+            r = HTTP_CLIENT.get(url)
+            if r.status_code == 200 and len(r.content) > 80:
+                jpeg_bytes = _transcode_to_jpeg(r.content)
+                if jpeg_bytes:
                     if len(IMG_CACHE) >= IMG_CACHE_MAX:
                         IMG_CACHE.pop(next(iter(IMG_CACHE)))
-                    IMG_CACHE[url] = (data, ctype)
-                    return data, ctype
-        except Exception:
+                    IMG_CACHE[url] = (jpeg_bytes, "image/jpeg")
+                    return jpeg_bytes, "image/jpeg"
+            elif attempt == 1:
+                print(f"[img] HTTP {r.status_code} from {host}", flush=True)
+        except Exception as e:
+            if attempt == 1:
+                print(f"[img] fetch failed ({type(e).__name__}: {e}) host={host}", flush=True)
             continue
     return None, "image/jpeg"
 
@@ -113,7 +186,15 @@ class Hub:
         self.seen_msg_ids: dict[str, float] = {}
         self.user_coins: dict[str, int] = {}
         self.user_taps: dict[str, int] = {}
+        self.user_avatars: dict[str, list[str]] = {}
+        self.avatar_data_uris: dict[str, str] = {}
+        self.avatar_locks: dict[str, threading.Lock] = {}
         self.last_tap_emitted: dict[str, float] = {}
+        self.last_join_emitted: dict[str, float] = {}
+        self.last_comment_emitted: dict[str, float] = {}
+        self.last_share_emitted: dict[str, float] = {}
+        self.last_follow_emitted: dict[str, float] = {}
+        self.last_global_join_time: float = 0.0
         self.tap_timers: dict[str, asyncio.Task] = {}
         self.last_gift_time: float = 0.0
 
@@ -144,6 +225,11 @@ class Hub:
                     await self.connect(m["username"])
                 elif m.get("type") == "disconnect":
                     await self.disconnect()
+                elif m.get("type") in ("gift", "tap", "join", "comment", "share", "follow", "clear", "config", "control", "status_request"):
+                    if m.get("type") == "status_request":
+                        await ws.send(json.dumps(self.status))
+                    else:
+                        await self.broadcast(m)
         except websockets.ConnectionClosed:
             pass
         finally:
@@ -169,7 +255,15 @@ class Hub:
     async def run_tiktok(self, username: str):
         try:
             from TikTokLive import TikTokLiveClient
-            from TikTokLive.events import GiftEvent, ConnectEvent, DisconnectEvent, LikeEvent
+            from TikTokLive.events import GiftEvent, ConnectEvent, DisconnectEvent, LikeEvent, JoinEvent, CommentEvent
+            try:
+                from TikTokLive.events import ShareEvent
+            except ImportError:
+                ShareEvent = None
+            try:
+                from TikTokLive.events import FollowEvent
+            except ImportError:
+                FollowEvent = None
             from TikTokLive.client.errors import (
                 UserOfflineError, UserNotFoundError, SignatureRateLimitError,
                 SignAPIError, WebcastBlocked200Error, AgeRestrictedError,
@@ -213,8 +307,38 @@ class Hub:
             async def on_like(event):
                 try:
                     await self.handle_like(event)
-                except Exception as le:
+                except Exception:
                     pass
+
+            @client.on(JoinEvent)
+            async def on_join(event):
+                try:
+                    await self.handle_join(event)
+                except Exception:
+                    pass
+
+            @client.on(CommentEvent)
+            async def on_comment(event):
+                try:
+                    await self.handle_comment(event)
+                except Exception:
+                    pass
+
+            if ShareEvent is not None:
+                @client.on(ShareEvent)
+                async def on_share(event):
+                    try:
+                        await self.handle_share(event)
+                    except Exception:
+                        pass
+
+            if FollowEvent is not None:
+                @client.on(FollowEvent)
+                async def on_follow(event):
+                    try:
+                        await self.handle_follow(event)
+                    except Exception:
+                        pass
 
             status_msg = f"Connecting to @{clean_user}..."
             print(f"[TikTok] {status_msg}", flush=True)
@@ -321,15 +445,16 @@ class Hub:
         unit = self._unit_coins(gift)
         tier = self._tier(gname, unit, unit * count)
         prev = self.emitted_streaks.get(streak_key)
-        if prev is None:
+        if prev is None or count < prev["count"] or (count == prev["count"] and now - prev.get("time", 0) > 2.0):
             counted = await self._emit_gift(event, count)
-            self.emitted_streaks[streak_key] = {"count": count, "tier": tier, "coins": counted}
+            self.emitted_streaks[streak_key] = {"count": count, "tier": tier, "coins": counted, "time": now}
             if len(self.emitted_streaks) > 1000:
                 self.emitted_streaks.pop(next(iter(self.emitted_streaks)))
             return
         if count <= prev["count"]:
             return
         prev["count"] = count
+        prev["time"] = now
         if tier > prev["tier"]:
             prev["tier"] = tier
             prev["coins"] = await self._emit_gift(event, count, already_counted=prev["coins"])
@@ -358,6 +483,65 @@ class Hub:
         handle = getattr(user, "unique_id", "") or getattr(user, "display_id", "") or ""
         return (handle or getattr(user, "nickname", "") or "viewer").lower()
 
+    def _remember_user_avatar(self, user) -> list[str]:
+        if not user:
+            return []
+        key = self._user_key(user)
+        cands = extract_avatar_candidates(user)
+        prev = self.user_avatars.get(key, [])
+        if cands:
+            # Merge new candidates ahead if they include larger HD URLs, keeping backup URLs
+            merged = list(dict.fromkeys(cands + prev))[:6]
+            if len(self.user_avatars) >= 1500:
+                self.user_avatars.pop(next(iter(self.user_avatars)))
+            self.user_avatars[key] = merged
+            return merged
+        return prev
+
+    def _fetch_data_uri_sync(self, key: str, cands: list[str]) -> str:
+        cached = self.avatar_data_uris.get(key)
+        if cached:
+            return cached
+        lock = self.avatar_locks.setdefault(key, threading.Lock())
+        with lock:
+            cached = self.avatar_data_uris.get(key)
+            if cached:
+                return cached
+            for u in cands:
+                data, _ = fetch_and_cache_image(u)
+                if data:
+                    uri = "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+                    if len(self.avatar_data_uris) >= 800:
+                        self.avatar_data_uris.pop(next(iter(self.avatar_data_uris)))
+                    self.avatar_data_uris[key] = uri
+                    return uri
+        return ""
+
+    def _warm_user_avatar_bg(self, user):
+        if not user:
+            return
+        key = self._user_key(user)
+        cands = self._remember_user_avatar(user)
+        if cands and key not in self.avatar_data_uris:
+            threading.Thread(target=self._fetch_data_uri_sync, args=(key, cands), daemon=True).start()
+
+    async def _resolve_avatar_for_event(self, user, timeout: float = 2.8) -> tuple[str, str]:
+        if not user:
+            return "", "NONE"
+        key = self._user_key(user)
+        if key in self.avatar_data_uris:
+            return self.avatar_data_uris[key], "CACHED_JPG"
+        cands = self._remember_user_avatar(user)
+        if not cands:
+            return "", "NONE"
+        try:
+            uri = await asyncio.wait_for(asyncio.to_thread(self._fetch_data_uri_sync, key, cands), timeout=timeout)
+            if uri:
+                return uri, "INLINE_JPG"
+        except asyncio.TimeoutError:
+            prefetch_images(cands)
+        return avatar_proxy_url(cands), "PROXY"
+
     async def _emit_gift(self, event, count: int, already_counted: int = 0) -> int:
         gift = getattr(event, "gift", None)
         user = getattr(event, "user", None)
@@ -379,14 +563,14 @@ class Hub:
         is_vvip = tier == 2
         gift_type = ("normal", "big", "vvip")[tier]
 
-        # No pre-fetch wait here: the browser loads the avatar through /img immediately (zero added delay)
-        raw_avatar = extract_best_avatar(user)
-        avatar_url = f"/img?u={urllib.parse.quote(raw_avatar)}" if raw_avatar.startswith("http") else raw_avatar
+        # Fast inline JPEG avatar (pre-transcoded from HEIC/WebP/JPEG; instant 0ms in browser!)
+        avatar_url, dp_state = await self._resolve_avatar_for_event(user)
 
-        raw_icon = first_url(getattr(gift, "image", None)) or first_url(getattr(gift, "icon", None))
-        icon_url = f"/img?u={urllib.parse.quote(raw_icon)}" if raw_icon.startswith("http") else raw_icon
+        need_icon = is_vvip or tier >= 1 or count >= 5
+        raw_icon = (first_url(getattr(gift, "image", None)) or first_url(getattr(gift, "icon", None))) if need_icon else ""
+        icon_url = f"/img?u={urllib.parse.quote(raw_icon, safe='')}" if raw_icon.startswith("http") else raw_icon
 
-        print(f"[Gift] @{handle or nickname} sent {gname} x{count} ({total_coins} coins, tier={gift_type}, rank=#{rank}, dp={'OK' if raw_avatar else 'NONE'})", flush=True)
+        print(f"[Gift] @{handle or nickname} sent {gname} x{count} ({total_coins} coins, tier={gift_type}, rank=#{rank}, dp={dp_state})", flush=True)
 
         await self.broadcast({
             "type": "gift",
@@ -416,22 +600,19 @@ class Hub:
             return
 
         now = asyncio.get_event_loop().time()
-        # Gifts always come first: ignore tappers while gifts are flowing (last 10 seconds)
-        if now - self.last_gift_time < 10.0:
-            return
-
         count = max(1, int(getattr(event, "count", 1) or 1))
         self.user_taps[user_key] = self.user_taps.get(user_key, 0) + count
         total_taps = self.user_taps[user_key]
+        if total_taps <= count:
+            self._warm_user_avatar_bg(user)
 
-        # Instant: as soon as a viewer reaches 10 taps they are sent (once per 90s per viewer)
-        if total_taps < 10 or now - self.last_tap_emitted.get(user_key, -1e9) < 90.0:
+        # Print any viewer who likes/taps (with a short 4s per-user cooldown so repeat likes re-print cleanly)
+        if now - self.last_tap_emitted.get(user_key, -1e9) < 4.0:
             return
         self.last_tap_emitted[user_key] = now
 
-        raw_avatar = extract_best_avatar(user)
-        avatar_url = f"/img?u={urllib.parse.quote(raw_avatar)}" if raw_avatar.startswith("http") else raw_avatar
-        print(f"[Tapper] @{handle or nickname} tapped {total_taps} likes!", flush=True)
+        avatar_url, dp_state = await self._resolve_avatar_for_event(user)
+        print(f"[Tapper] @{handle or nickname} tapped {total_taps} likes! (dp={dp_state})", flush=True)
         await self.broadcast({
             "type": "tap",
             "name": nickname,
@@ -440,6 +621,123 @@ class Hub:
             "taps": total_taps,
             "gift": f"❤️ {total_taps} Taps",
             "isTap": True,
+        })
+
+    async def handle_join(self, event):
+        user = getattr(event, "user", None)
+        if not user:
+            return
+        handle = getattr(user, "unique_id", "") or getattr(user, "display_id", "") or ""
+        nickname = getattr(user, "nickname", "") or handle or "Viewer"
+        user_key = (handle or nickname).lower()
+        if not user_key:
+            return
+
+        now = asyncio.get_event_loop().time()
+        # Rate-limit joins globally (1 per 1.0s) and per-user (once per 20s)
+        if now - self.last_global_join_time < 1.0:
+            self._warm_user_avatar_bg(user)
+            return
+        if now - self.last_join_emitted.get(user_key, -1e9) < 20.0:
+            self._warm_user_avatar_bg(user)
+            return
+        self.last_global_join_time = now
+        self.last_join_emitted[user_key] = now
+
+        avatar_url, dp_state = await self._resolve_avatar_for_event(user, timeout=3.5)
+        print(f"[Join] @{handle or nickname} joined! (dp={dp_state})", flush=True)
+        await self.broadcast({
+            "type": "join",
+            "name": nickname,
+            "handle": handle or nickname,
+            "avatar": avatar_url,
+            "isJoin": True,
+        })
+
+    async def handle_comment(self, event):
+        user = getattr(event, "user", None)
+        if not user:
+            return
+        text = str(getattr(event, "comment", "") or getattr(event, "content", "") or "").strip()
+        if not text:
+            self._warm_user_avatar_bg(user)
+            return
+        handle = getattr(user, "unique_id", "") or getattr(user, "display_id", "") or ""
+        nickname = getattr(user, "nickname", "") or handle or "Viewer"
+        user_key = (handle or nickname).lower()
+        if not user_key:
+            return
+
+        now = asyncio.get_event_loop().time()
+        # Short 3s per-user comment cooldown so viewers who comment after joining get printed again
+        if now - self.last_comment_emitted.get(user_key, -1e9) < 3.0:
+            self._warm_user_avatar_bg(user)
+            return
+        self.last_comment_emitted[user_key] = now
+
+        avatar_url, dp_state = await self._resolve_avatar_for_event(user, timeout=3.2)
+        print(f"[Comment] @{handle or nickname}: {text[:50]} (dp={dp_state})", flush=True)
+        await self.broadcast({
+            "type": "comment",
+            "name": nickname,
+            "handle": handle or nickname,
+            "avatar": avatar_url,
+            "comment": text[:80],
+            "isComment": True,
+        })
+
+    async def handle_share(self, event):
+        user = getattr(event, "user", None)
+        if not user:
+            return
+        handle = getattr(user, "unique_id", "") or getattr(user, "display_id", "") or ""
+        nickname = getattr(user, "nickname", "") or handle or "Viewer"
+        user_key = (handle or nickname).lower()
+        if not user_key:
+            return
+
+        now = asyncio.get_event_loop().time()
+        if now - self.last_share_emitted.get(user_key, -1e9) < 4.0:
+            self._warm_user_avatar_bg(user)
+            return
+        self.last_share_emitted[user_key] = now
+
+        avatar_url, dp_state = await self._resolve_avatar_for_event(user, timeout=3.2)
+        print(f"[Share] @{handle or nickname} shared the LIVE! (dp={dp_state})", flush=True)
+        await self.broadcast({
+            "type": "share",
+            "name": nickname,
+            "handle": handle or nickname,
+            "avatar": avatar_url,
+            "comment": "Shared the LIVE! ↗️",
+            "isShare": True,
+        })
+
+    async def handle_follow(self, event):
+        user = getattr(event, "user", None)
+        if not user:
+            return
+        handle = getattr(user, "unique_id", "") or getattr(user, "display_id", "") or ""
+        nickname = getattr(user, "nickname", "") or handle or "Viewer"
+        user_key = (handle or nickname).lower()
+        if not user_key:
+            return
+
+        now = asyncio.get_event_loop().time()
+        if now - self.last_follow_emitted.get(user_key, -1e9) < 10.0:
+            self._warm_user_avatar_bg(user)
+            return
+        self.last_follow_emitted[user_key] = now
+
+        avatar_url, dp_state = await self._resolve_avatar_for_event(user, timeout=3.2)
+        print(f"[Follow] @{handle or nickname} followed! (dp={dp_state})", flush=True)
+        await self.broadcast({
+            "type": "follow",
+            "name": nickname,
+            "handle": handle or nickname,
+            "avatar": avatar_url,
+            "comment": "New Follower! ⭐",
+            "isFollow": True,
         })
 
     # ----------------------------------------------------------------- Simulation
@@ -485,6 +783,51 @@ KNOWN_GIFT_COINS = {
     "rosa nebula": 15000, "castle": 20000, "phoenix": 25999, "dragon": 26999,
     "lion": 29999, "Leon and Lion".lower(): 34000, "universe": 44999, "tiktok universe": 44999,
 }
+
+
+def extract_avatar_candidates(user) -> list:
+    """Prioritize high-resolution avatar_large / avatar_medium (720px+) BEFORE 100px avatar_thumb."""
+    if not user:
+        return []
+    hd_urls, thumb_urls = [], []
+    # pillow-heif decodes HEIC natively, so keep 720px avatar_large first regardless of format!
+    for field in ("avatar_large", "avatar_medium", "avatar_jpg", "avatar_thumb"):
+        obj = getattr(user, field, None)
+        if not obj:
+            continue
+        is_thumb_field = (field == "avatar_thumb")
+        field_jpg, field_other = [], []
+        for attr in ("url_list", "m_urls", "urls"):
+            for u in (getattr(obj, attr, None) or []):
+                u = str(u or "").strip()
+                if u.startswith("http://"):
+                    u = "https://" + u[len("http://"):]
+                if not u.startswith("https://"):
+                    continue
+                if u in hd_urls or u in thumb_urls or u in field_jpg or u in field_other:
+                    continue
+                low = u.lower()
+                if ".jpeg" in low or ".jpg" in low or "jpeg" in low:
+                    field_jpg.append(u)
+                else:
+                    field_other.append(u)
+        bucket = thumb_urls if is_thumb_field else hd_urls
+        for u in field_jpg + field_other:
+            if ":100:100" in u and not is_thumb_field:
+                thumb_urls.append(u)
+            else:
+                bucket.append(u)
+    return (hd_urls + thumb_urls)[:6]
+
+
+def avatar_proxy_url(cands) -> str:
+    """/img?u=<best>&alt=<backup>... so the proxy can fall back to another CDN URL if the first fails."""
+    if not cands:
+        return ""
+    url = "/img?u=" + urllib.parse.quote(cands[0], safe="")
+    for alt in cands[1:]:
+        url += "&alt=" + urllib.parse.quote(alt, safe="")
+    return url
 
 
 def extract_best_avatar(user) -> str:
